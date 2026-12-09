@@ -1,7 +1,9 @@
 /* 紐西蘭旅遊規劃地圖 — 主程式（純 JavaScript + Leaflet） */
 (() => {
   'use strict';
-  const { CATS, REGIONS, SPOTS, TEMPLATES, TIPS } = window.NZ;
+  const { CATS, REGIONS, SPOTS, TEMPLATES, TIPS, CAMPER_TIPS = [] } = window.NZ;
+  const isCamp = s => !!s && s.c[0] === 'camp';
+  const SIGHTS = SPOTS.filter(s => !isCamp(s));
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -40,6 +42,7 @@
     city: '<path d="M3 21V10h5v11zm6.5 0V3h7v18zM18 21v-8h3v8z"/>',
     adventure: '<path d="M13.5 2 4 13.5h6.5L9 22l11-12.5h-6.8z"/>',
     food: '<path d="M6.5 2.5h11c0 5.4-2.2 8.6-5.5 8.6S6.5 7.9 6.5 2.5zM11 11h2v7.5h3.5V21h-9v-2.5H11z"/>',
+    camp: '<path d="M12 3.2 1.8 20.5h20.4zm0 6.6 4.6 8.7H7.4z"/>',
     custom: '<path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/>'
   };
   const SV = {
@@ -69,6 +72,7 @@
   const fmtMin = m => { m = Math.max(1, Math.round(m)); if (m < 60) return m + ' 分鐘'; const h = Math.floor(m / 60), r = m % 60; return h + ' 小時' + (r ? ` ${r} 分` : ''); };
   const fmtKm = k => k < 1 ? Math.round(k * 1000) + ' m' : (k < 10 ? k.toFixed(1) : Math.round(k).toLocaleString()) + ' km';
   const fmtHr = h => h < 1 ? Math.round(h * 60) + ' 分鐘' : (h % 1 ? h.toFixed(1) : h) + ' 小時';
+  const stayTxt = s => isCamp(s) ? '過夜' : fmtHr(s.t);
   const stars = n => '★'.repeat(n) + '☆'.repeat(5 - n);
   const WD = '日一二三四五六';
   function parseDay(s) { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); }
@@ -77,11 +81,12 @@
     if (!t.start) return -1; const n = new Date(); n.setHours(0, 0, 0, 0);
     const i = Math.round((n - parseDay(t.start)) / 864e5); return i >= 0 && i < t.days.length ? i : -1;
   }
-  const gNav = s => `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}&travelmode=driving`;
+  const gLoc = s => s.q ? encodeURIComponent(s.q + ', New Zealand') : `${s.lat},${s.lng}`;
+  const gNav = s => `https://www.google.com/maps/dir/?api=1&destination=${gLoc(s)}&travelmode=driving`;
   function gRoute(pts) {
     if (pts.length === 1) return gNav(pts[0]);
     const o = pts[0], d = pts[pts.length - 1], w = pts.slice(1, -1).slice(0, 9);
-    return `https://www.google.com/maps/dir/?api=1&origin=${o.lat},${o.lng}&destination=${d.lat},${d.lng}${w.length ? '&waypoints=' + w.map(p => p.lat + ',' + p.lng).join('%7C') : ''}&travelmode=driving`;
+    return `https://www.google.com/maps/dir/?api=1&origin=${gLoc(o)}&destination=${gLoc(d)}${w.length ? '&waypoints=' + w.map(gLoc).join('%7C') : ''}&travelmode=driving`;
   }
   const wikiUrl = s => s.w ? 'https://en.wikipedia.org/wiki/' + encodeURIComponent(s.w.replace(/ /g, '_')) : '';
   const isMobile = () => window.matchMedia('(max-width: 860px)').matches;
@@ -442,7 +447,7 @@
     return `<article class="card" data-open="${esc(s.id)}">
       ${ph(s)}
       <div><h3>${esc(s.n)}${s.s >= 5 ? '<span class="badge must">必去</span>' : ''}${inT ? `<span class="badge in">第 ${inT[0].d + 1} 天</span>` : ''}</h3>
-        <div class="meta"><span class="stars" aria-label="推薦度 ${s.s}">${stars(s.s)}</span><span>${esc(REGIONS[s.r] ? REGIONS[s.r].n : '')}</span><span>· ${fmtHr(s.t)}</span>${dist}${extra}</div>
+        <div class="meta"><span class="stars" aria-label="推薦度 ${s.s}">${stars(s.s)}</span><span>${esc(REGIONS[s.r] ? REGIONS[s.r].n : '')}</span><span>· ${stayTxt(s)}</span>${dist}${extra}</div>
         <p class="snip">${esc(s.d)}</p></div>
       <button class="addb${inT ? ' in' : ''}" data-add="${esc(s.id)}" type="button" aria-label="加入行程" title="加入行程">${inT ? '✓' : '+'}</button>
     </article>`;
@@ -492,8 +497,11 @@
   function bestInsert(t, di, s) {
     const { from, pts } = dayPts(t, di);
     if (!pts.length) return 0;
-    let best = pts.length, bc = 1e9;
-    for (let i = 0; i <= pts.length; i++) {
+    const lastCamp = isCamp(pts[pts.length - 1]);
+    if (isCamp(s)) return lastCamp ? pts.length - 1 : pts.length;
+    const end = lastCamp ? pts.length - 1 : pts.length;
+    let best = end, bc = 1e9;
+    for (let i = 0; i <= end; i++) {
       const a = i === 0 ? from : pts[i - 1], b = pts[i];
       const c = (a ? hav(a, s) : 0) + (b ? hav(s, b) : 0) - (a && b ? hav(a, b) : 0);
       if (c < bc - 0.01) { bc = c; best = i; }
@@ -505,7 +513,9 @@
     mutate(t => {
       if (di >= t.days.length) { t.days.push(newDay()); di = t.days.length - 1; }
       pos = bestInsert(t, di, s);
-      t.days[di].stops.splice(pos, 0, { sid, done: false, note: '' });
+      const ds = t.days[di].stops;
+      if (isCamp(s) && ds.length && isCamp(BY[ds[ds.length - 1].sid])) ds.splice(pos, 1, { sid, done: false, note: '' });
+      else ds.splice(pos, 0, { sid, done: false, note: '' });
     }, `已加入第 ${di + 1} 天第 ${pos + 1} 站：${s.n}`);
     st.activeDay = di;
   }
@@ -544,14 +554,14 @@
           <div><h2>${esc(s.n)}</h2><p class="en" style="margin:4px 0 0">${esc(s.en)}${REGIONS[s.r] ? ' · ' + esc(REGIONS[s.r].n) : ''}</p></div>
           <div class="btns" style="gap:6px">${s.s >= 5 ? '<span class="badge must">必去景點</span>' : `<span class="badge">${SCORE[s.s] || ''}</span>`}<span class="stars" style="font-size:15px">${stars(s.s)}</span>${s.book ? '<span class="badge book">建議提前預約</span>' : ''}${tags}</div>
           <div class="facts">
-            <div class="fact"><small>建議停留</small><b>${fmtHr(s.t)}</b></div>
+            <div class="fact"><small>${isCamp(s) ? '類型' : '建議停留'}</small><b>${isCamp(s) ? '過夜營地' : fmtHr(s.t)}</b></div>
             ${s.best ? `<div class="fact"><small>最佳時節</small><b>${esc(s.best)}</b></div>` : ''}
             ${s.fee ? `<div class="fact"><small>費用</small><b>${{ free: '免費', paid: '需付費', mixed: '免費＋付費活動' }[s.fee] || ''}</b></div>` : ''}
             ${dist ? `<div class="fact"><small>距離你</small><b>${dist}</b></div>` : ''}
           </div>
           <div class="btns" id="dact"></div>
           <p class="desc">${esc(s.d)}</p>
-          ${s.h && s.h.length ? `<div class="sec"><h3>亮點</h3><ul class="hl">${s.h.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+          ${s.h && s.h.length ? `<div class="sec"><h3>${isCamp(s) ? '設施' : '亮點'}</h3><ul class="hl">${s.h.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
           ${s.tip ? `<div class="tip"><b>小提醒</b>${esc(s.tip)}</div>` : ''}
           <div class="sec"><h3>天氣預報</h3><div id="wx" class="muted">載入中…</div></div>
           <div class="sec"><h3>附近還有</h3><div class="along" style="margin:0" id="nearby"></div></div>
@@ -731,7 +741,7 @@
         <div class="btns"><a class="btn red" href="${gNav(n.spot)}" target="_blank" rel="noopener">${SV.nav}導航</a><button class="btn" data-act="done" data-d="${n.d}" data-i="${n.i}" type="button">${SV.check}已到達，完成</button><button class="btn ghost" data-act="totrip" type="button">看行程</button></div></div>`;
       if (ref && hav(ref, n.spot) > 8) {
         const D = hav(ref, n.spot), inT = tripIndex();
-        const along = SPOTS.filter(s => !inT.has(s.id) && s.id !== n.spot.id).map(s => [s, hav(ref, s) + hav(s, n.spot) - D])
+        const along = SIGHTS.filter(s => !inT.has(s.id) && s.id !== n.spot.id).map(s => [s, hav(ref, s) + hav(s, n.spot) - D])
           .filter(([s, x]) => x < Math.max(10, D * .15) && s.s >= 3).sort((a, b) => b[0].s - a[0].s || a[1] - b[1]).slice(0, 8);
         if (along.length) h += `<div class="grp"><h3>順路景點</h3><span>往 ${esc(n.spot.n)} 途中，繞路不多</span></div>
           <div class="along">${along.map(([s, x]) => `<div class="mini" data-open="${esc(s.id)}">${ph(s)}<div class="t"><b>${esc(s.n)}</b><span class="muted">多繞約 ${fmtKm(x * 1.3)}</span></div></div>`).join('')}</div>`;
@@ -774,15 +784,15 @@
       const legs = legsFor(all);
       const off = from ? 1 : 0;
       const dKm = legs.reduce((a, l) => a + l.km, 0), dMin = legs.reduce((a, l) => a + l.min, 0);
-      const stay = d.stops.reduce((a, x) => a + (BY[x.sid].t || 1), 0);
-      totKm += dKm; totMin += dMin; totStops += d.stops.length;
+      const stay = d.stops.reduce((a, x) => a + (isCamp(BY[x.sid]) ? 0 : (BY[x.sid].t || 1)), 0);
+      totKm += dKm; totMin += dMin; totStops += d.stops.filter(x => !isCamp(BY[x.sid])).length;
       const anyEst = legs.some(l => l.est);
       const stops = d.stops.map((x, i) => {
         const s = BY[x.sid]; const leg = legs[i + off - 1];
         return `<li class="stop${x.done ? ' done' : ''}" data-d="${di}" data-i="${i}">
           <span class="grip" title="拖拉排序" aria-hidden="true">⋮⋮</span><span class="num">${i + 1}</span>${ph(s)}
           <div class="si" data-open="${esc(s.id)}"><b>${esc(s.n)}</b>
-            <small>${leg ? `${i === 0 && from ? '從前一晚出發 ' : ''}車程 ${leg.est ? '約' : ''}${fmtMin(leg.min)} · ${fmtKm(leg.km)} ｜ ` : ''}停留 ${fmtHr(s.t)}</small>
+            <small>${leg ? `${i === 0 && from ? '從前一晚出發 ' : ''}車程 ${leg.est ? '約' : ''}${fmtMin(leg.min)} · ${fmtKm(leg.km)} ｜ ` : ''}${isCamp(s) ? '今晚營地' : '停留 ' + fmtHr(s.t)}</small>
             ${x.note ? `<em>${esc(x.note)}</em>` : ''}</div>
           <button class="chk" data-act="done" data-d="${di}" data-i="${i}" type="button" aria-label="完成" title="標記完成">${SV.check}</button>
           <button class="ibtn" data-act="stopmenu" data-d="${di}" data-i="${i}" type="button" aria-label="更多">${SV.more}</button></li>`;
@@ -792,7 +802,7 @@
         <div class="dh" data-act="selday" data-d="${di}"><span class="dn">第 ${di + 1} 天</span><span class="dd">${esc(dayDate(t, di))}</span>
           <input class="dt" data-field="t" data-d="${di}" value="${esc(d.t)}" placeholder="這天的主題…" aria-label="第 ${di + 1} 天主題">
           <button class="ibtn" data-act="daymenu" data-d="${di}" type="button" aria-label="這天的選項">${SV.more}</button></div>
-        <div class="dstat">${d.stops.length ? `<span>${d.stops.length} 個景點</span>${legs.length ? `<span>開車 ${fmtMin(dMin)} · ${fmtKm(dKm)}${anyEst ? '（含估計）' : ''}</span>` : ''}<span>遊玩 ${fmtHr(stay)}</span>${long ? '<span class="warn">行程偏滿，考慮拆成兩天</span>' : ''}` : '<span>還沒有景點，從「探索」或下方推薦加入</span>'}</div>
+        <div class="dstat">${d.stops.length ? `<span>${d.stops.filter(x => !isCamp(BY[x.sid])).length} 個景點</span>${legs.length ? `<span>開車 ${fmtMin(dMin)} · ${fmtKm(dKm)}${anyEst ? '（含估計）' : ''}</span>` : ''}<span>遊玩 ${fmtHr(stay)}</span>${long ? '<span class="warn">行程偏滿，考慮拆成兩天</span>' : ''}` : '<span>還沒有景點，從「探索」或下方推薦加入</span>'}</div>
         <ol class="stops" data-d="${di}">${stops}</ol>
         <div class="dfoot"><label class="stay">住宿<input type="text" data-field="stay" data-d="${di}" value="${esc(d.stay)}" placeholder="例如：蒂卡波湖畔民宿"></label>
           <div class="btns"><button class="btn sm" data-act="suggest" data-d="${di}" type="button">${SV.plus}加附近景點</button>${d.stops.length ? `<a class="btn sm" href="${gRoute(all)}" target="_blank" rel="noopener">${SV.nav}整天導航</a>` : ''}</div></div>
@@ -858,13 +868,14 @@
   }
   function optimizeDay(di) {
     const t = trip(); const { from } = dayPts(t, di); const stops = t.days[di].stops.slice();
-    if (stops.length < 3 && !(from && stops.length >= 2)) return toast('景點太少，不需要排序');
     const P = x => BY[x.sid];
+    const tail = stops.length && isCamp(P(stops[stops.length - 1])) ? stops.pop() : null;
+    if (stops.length < 3 && !(from && stops.length >= 2)) return toast('景點太少，不需要排序');
     const fixedFirst = !from;
     let order = []; let rest = stops.slice(); let cur = from;
     if (fixedFirst) { cur = P(rest[0]); order.push(rest.shift()); }
     while (rest.length) { let bi = 0, bd = 1e9; rest.forEach((x, k) => { const d = hav(cur, P(x)); if (d < bd) { bd = d; bi = k; } }); cur = P(rest[bi]); order.push(rest.splice(bi, 1)[0]); }
-    const cost = arr => { let c = 0, p = from; arr.forEach(x => { if (p) c += hav(p, P(x)); p = P(x); }); return c; };
+    const cost = arr => { let c = 0, p = from; arr.forEach(x => { if (p) c += hav(p, P(x)); p = P(x); }); if (tail && p) c += hav(p, P(tail)); return c; };
     let improved = true, guard = 0;
     while (improved && guard++ < 60) {
       improved = false;
@@ -875,7 +886,7 @@
     }
     const before = cost(stops), after = cost(order);
     if (after >= before - 0.5) return toast('目前順序已經很順路了');
-    mutate(t2 => { t2.days[di].stops = order; }, `已重新排序，少開約 ${fmtKm((before - after) * 1.3)}`);
+    mutate(t2 => { t2.days[di].stops = tail ? order.concat(tail) : order; }, `已重新排序，少開約 ${fmtKm((before - after) * 1.3)}`);
   }
   function dayMenu(di) {
     const t = trip();
@@ -908,7 +919,7 @@
     const anchor = all.length ? all[all.length - 1] : st.me;
     if (!anchor) return toast('這天還沒有景點，先從「探索」加入第一個景點吧');
     const inT = tripIndex();
-    const cands = SPOTS.filter(s => !inT.has(s.id)).map(s => [s, hav(anchor, s)]).filter(x => x[1] < 220).sort((a, b) => a[1] - b[1]).slice(0, 40).map(x => x[0]);
+    const cands = SIGHTS.filter(s => !inT.has(s.id)).map(s => [s, hav(anchor, s)]).filter(x => x[1] < 220).sort((a, b) => a[1] - b[1]).slice(0, 40).map(x => x[0]);
     const build = tab => cands.map(s => {
       const r = (tab && tab[s.id]) || est(hav(anchor, s));
       return { s, r, score: s.s * 2 - r.min / 30 - (next ? Math.max(0, hav(s, next) - hav(anchor, next)) / 40 : 0) };
@@ -952,7 +963,7 @@
     modal('經典路線範本', TEMPLATES.map(tp => {
       const ids = tp.days.flatMap(d => d.s);
       const must = [...new Set(ids)].map(i => BY[i]).filter(s => s && s.s >= 5).slice(0, 5).map(s => s.n).join('、');
-      return `<button class="opt" data-tp="${tp.id}" type="button"><div><b>${esc(tp.n)}</b><small>${esc(tp.d)}</small><small>必去：${esc(must)}</small></div></button>`;
+      return `<button class="opt" data-tp="${tp.id}" type="button"><div><b>${esc(tp.n)}${tp.camper ? ' <span class="badge" style="background:#5f7a1f;color:#fff">露營車</span>' : ''}</b><small>${esc(tp.d)}</small><small>必去：${esc(must)}</small></div></button>`;
     }).join('') + '<p class="muted" style="margin:0;font-size:12.5px">會建立成一個新的行程，不會覆蓋你現有的行程。套用後可以自由增刪、拖拉調整。</p>', b => {
       b.addEventListener('click', e => {
         const o = e.target.closest('[data-tp]'); if (!o) return; closeModal();
@@ -971,7 +982,7 @@
     const lines = [`【${t.name}】${t.start ? ' 出發日 ' + t.start : ''}`];
     t.days.forEach((d, i) => {
       lines.push('', `第 ${i + 1} 天 ${dayDate(t, i)}${d.t ? '｜' + d.t : ''}`);
-      d.stops.forEach((x, k) => { const s = BY[x.sid]; lines.push(`  ${k + 1}. ${s.n}（${s.en || '自訂'}）停留 ${fmtHr(s.t)}${x.note ? ' — ' + x.note : ''}`); });
+      d.stops.forEach((x, k) => { const s = BY[x.sid]; lines.push(`  ${k + 1}. ${s.n}（${s.en || '自訂'}）${isCamp(s) ? '過夜營地' : '停留 ' + fmtHr(s.t)}${x.note ? ' — ' + x.note : ''}`); });
       if (d.stay) lines.push(`  住宿：${d.stay}`);
     });
     return lines.join('\n');
@@ -1046,14 +1057,15 @@
   /* ───────── 資訊 ───────── */
   function renderInfo() {
     const v = $('#v-info');
-    const cnt = r => SPOTS.filter(s => s.r === r).length;
+    const cnt = r => SIGHTS.filter(s => s.r === r).length;
     const must = r => SPOTS.filter(s => s.r === r && s.s >= 5).slice(0, 3).map(s => s.n).join('、');
     v.innerHTML = `<div class="info">
       <div class="hero"><h2>Kia ora！歡迎來到紐西蘭</h2>
-        <ol><li><b>探索</b>：瀏覽 ${SPOTS.length} 個精選景點，紅框金邊的是必去景點。</li><li>按景點的 <b>＋</b> 加入行程，會自動排在最順路的位置。</li>
+        <ol><li><b>探索</b>：瀏覽 ${SIGHTS.length} 個精選景點與 ${SPOTS.length - SIGHTS.length} 個露營車營地，紅框金邊的是必去景點。</li><li>按景點的 <b>＋</b> 加入行程，會自動排在最順路的位置。</li>
         <li><b>我的行程</b>：拖拉 ⋮⋮ 調整順序或移到別天，看每天的車程。</li><li>出發後打開 <b>附近・下一站</b>：知道下一站、順路景點與附近好去處。</li></ol></div>
       <div><h3 style="margin-bottom:10px">地區導覽</h3><div class="regions">${Object.entries(REGIONS).map(([k, r]) => `<button class="reg" data-region="${k}" type="button"><span>${r.i === 'N' ? '北島' : '南島'} · ${cnt(k)} 個景點</span><b>${esc(r.n)}</b><small>${esc(r.d)}</small>${must(k) ? `<small>必去：${esc(must(k))}</small>` : ''}</button>`).join('')}</div></div>
       <div><h3 style="margin-bottom:10px">自駕與旅遊須知</h3><div class="tips">${TIPS.map(([a, b], i) => `<details class="tipx"${i < 3 ? ' open' : ''}><summary>${esc(a)}</summary><p>${esc(b)}</p></details>`).join('')}</div></div>
+      ${CAMPER_TIPS.length ? `<div><h3 style="margin-bottom:10px">露營車自駕須知</h3><div class="tips">${CAMPER_TIPS.map(([a, b], i) => `<details class="tipx"${i < 2 ? ' open' : ''}><summary>${esc(a)}</summary><p>${esc(b)}</p></details>`).join('')}</div></div>` : ''}
       <div><h3 style="margin-bottom:10px">設定與資料</h3><div class="tips">
         <label class="tog"><input type="checkbox" id="osrmTog" ${st.ui.osrm ? 'checked' : ''}><span>使用線上路線服務計算實際車程（關閉則用直線距離估算）</span></label>
         <div class="btns"><button class="btn sm" data-act="addplace" type="button">${SV.pin}新增自訂地點</button><button class="btn sm" data-act="share" type="button">備份・匯入</button><button class="btn sm" data-act="clearcache" type="button">清除照片與路線快取</button><button class="btn sm" data-act="resetall" type="button" style="color:var(--red)">清除所有資料</button></div>

@@ -278,7 +278,7 @@ details.tipx p { margin: 0 0 12px; font-size: 14px; }
 .mbox { width: min(520px, 100%); max-height: min(86vh, 760px); background: var(--bg); border-radius: 18px; display: flex; flex-direction: column; box-shadow: var(--shadow); overflow: hidden; }
 .mbox header { display: flex; align-items: center; gap: 8px; padding: 14px 10px 10px 18px; border-bottom: 1px solid var(--line); }
 .mbox header h3 { flex: 1; font-size: 17px; }
-.mbody { padding: 14px 18px 18px; overflow-y: auto; display: grid; gap: 10px; }
+.mbody { padding: 14px 18px 18px; overflow-y: auto; display: grid; gap: 10px; grid-auto-rows: max-content; align-content: start; min-height: 0; }
 @media (max-width: 860px) {
   #modal { place-items: end stretch; padding: 0; }
   .mbox { width: 100%; max-height: 88vh; border-radius: 18px 18px 0 0; padding-bottom: var(--safe-b); }

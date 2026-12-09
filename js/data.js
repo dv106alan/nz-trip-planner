@@ -1,6 +1,7 @@
 /* 紐西蘭景點資料庫
  * 欄位：id, n 中文名, en 英文名, w 維基百科條目(用來抓照片), lat, lng, r 地區, c 類別(第一個為主類別),
  *      s 推薦度 1-5（5 = 必去）, t 建議停留小時, d 介紹, h 亮點, tip 小提醒, best 最佳時節, fee 費用, book 建議預約
+ *      營地（c 為 camp）另有 q：Google 地圖導航用的名稱；h 為設施；t 為 0 代表過夜
  */
 window.NZ = (() => {
   const CATS = {
@@ -14,6 +15,7 @@ window.NZ = (() => {
     city: { n: '城鎮', col: '#4a5866' },
     adventure: { n: '冒險活動', col: '#d93a2b' },
     food: { n: '美食酒莊', col: '#8a1f45' },
+    camp: { n: '露營營地', col: '#5f7a1f' },
     custom: { n: '自訂地點', col: '#1d2b36' }
   };
 
@@ -428,7 +430,125 @@ window.NZ = (() => {
       ['方向指標牌', '布拉夫生蠔', 'Bluff Hill 觀景台'], '前往斯圖爾特島的渡輪碼頭在這裡。', '全年；3–8 月生蠔季', 'free')
   ];
 
+  // ───────── 露營車營地（導航用名稱搜尋，避免座標誤差） ─────────
+  const C = (id, n, en, q, w, lat, lng, r, s, d, h, tip, book) =>
+    ({ id, n, en, q, w, lat, lng, r, c: ['camp'], s, t: 0, d, h, tip, best: '全年', fee: 'paid', book: !!book });
+  const CAMPS = [
+    C('ambury-camp', '安布里區域公園營地', 'Ambury Regional Park Campground', 'Ambury Regional Park Campground, Māngere Bridge', 'Ambury Regional Park', -36.9415, 174.7590, 'auckland', 2,
+      '奧克蘭市議會經營的農場公園營地，離機場約 15 分鐘，取車、採買完不必開遠，第一晚在羊群與海灣旁過夜。',
+      ['離機場與租車公司近', '農場動物與海岸步道', '基本設施'], '設施簡單，需先在奧克蘭市議會網站預約；附近的 Pak\'nSave、Woolworths 可一次採買。'),
+    C('hahei-camp', '哈黑度假營地', 'Hahei Holiday Resort', 'Hahei Holiday Resort', 'Hahei', -36.8358, 175.8010, 'coromandel', 2,
+      '就在哈黑白沙灘上的營地，走路可接教堂灣步道，退潮時開 10 分鐘就到熱水海灘。',
+      ['海灘第一排', '有電營位', '熱水淋浴、廚房'], '夏季旺季（12–1 月）常客滿，要提早訂。', true),
+    C('waitomo-camp', '懷托摩 Top 10 營地', 'Waitomo Top 10 Holiday Park', 'Waitomo Top 10 Holiday Park', 'Waitomo', -38.2610, 175.1100, 'waikato', 2,
+      '在螢火蟲洞小村中心，走路就到洞穴售票處與餐廳，晚上很安靜。',
+      ['步行到螢火蟲洞', '有電營位', '熱水淋浴、廚房', '傾倒站'], '從哈比屯開過來約 1.5 小時。'),
+    C('rotorua-camp', '羅托魯瓦地熱營地', 'Rotorua Thermal Holiday Park', 'Rotorua Thermal Holiday Park', 'Rotorua', -38.1570, 176.2390, 'rotorua', 2,
+      '被森林環繞的大型營地，有自己的地熱泳池，到懷歐塔普、紅木森林與 Te Puia 都很方便。',
+      ['地熱泳池', '有電營位', '熱水淋浴、廚房', '傾倒站'], '羅托魯瓦到處有硫磺味，屬正常現象。'),
+    C('taupo-camp', '陶波 DeBretts 溫泉營地', 'Taupō DeBretts Spa Resort', 'Taupo DeBretts Spa Resort', 'Taupō', -38.7225, 176.1005, 'taupo', 2,
+      '營地旁就是熱門的天然溫泉池，開了一天車可以泡湯放鬆，到胡卡瀑布只要 10 分鐘。',
+      ['溫泉池', '有電營位', '熱水淋浴、廚房'], '溫泉池另外收費，入住時問問住客方案。'),
+    C('whakapapa-camp', '法卡帕帕營地', 'Whakapapa Holiday Park', 'Whakapapa Holiday Park', 'Whakapapa Village', -39.2010, 175.5420, 'taupo', 3,
+      '位在魯阿佩胡火山腳下的森林營地，是走東格里羅高山健行最好的基地，晚上星空清楚。',
+      ['火山腳下', '有電營位', '熱水淋浴、廚房', '健行接駁車可接送'], '東格里羅健行起點停車場限停 4 小時，請預約接駁車，從營地出發。高海拔夜晚很冷。'),
+    C('wellington-camp', '威靈頓 Top 10 營地', 'Wellington TOP 10 Holiday Park', 'Wellington TOP 10 Holiday Park, Lower Hutt', 'Lower Hutt', -41.2380, 174.9030, 'wellington', 2,
+      '威靈頓市中心沒有適合大露營車的營地，這座在下哈特，開到市區與渡輪碼頭約 20 分鐘，設施完整。',
+      ['有電營位', '熱水淋浴、廚房、洗衣', '傾倒站', '離渡輪近'], '搭早班渡輪前一晚住這裡最方便；出發前清空廢水、加滿油。'),
+    C('kaikoura-camp', '凱庫拉 Top 10 營地', 'Kaikoura TOP 10 Holiday Park', 'Kaikoura TOP 10 Holiday Park', 'Kaikōura', -42.4030,173.6790, 'marlborough', 2,
+      '小鎮邊的營地，走路就到海邊與市區，隔天一早搭賞鯨船很方便。',
+      ['有電營位', '熱水淋浴、廚房', '溫水泳池'], '賞鯨船受天候影響，最好預留彈性。'),
+    C('hanmer-camp', '漢默溫泉 Top 10 營地', 'Hanmer Springs TOP 10 Holiday Park', 'Hanmer Springs TOP 10 Holiday Park', 'Hanmer Springs', -42.5170, 172.8320, 'canterbury', 2,
+      '溫泉小鎮裡的營地，走路到漢默溫泉池，晚上泡完湯直接回車上睡。',
+      ['步行到溫泉', '有電營位', '熱水淋浴、廚房'], '小鎮超市選擇少，前一站先採買。'),
+    C('kaiteriteri-camp', '凱特里特里海灘營地', 'Kaiteriteri Beach Camp', 'Kaiteriteri Beach Camp', 'Kaiteriteri', -41.0375, 173.0160, 'nelson', 3,
+      '金黃沙灘正對面的大型營地，亞伯塔斯曼國家公園的水上計程車就從前面海灘出發。',
+      ['金沙灘前', '水上計程車碼頭', '有電營位', '熱水淋浴、廚房'], '夏季非常熱門，提早預約；水上計程車與獨木舟也要預約。', true),
+    C('punakaiki-camp', '普納凱基海灘營地', 'Punakaiki Beach Camp', 'Punakaiki Beach Camp', 'Punakaiki', -42.1055, 171.3370, 'westcoast', 3,
+      '被石灰岩峭壁與尼考棕櫚包圍的海邊營地，走路到千層岩，漲潮時去看噴水洞。',
+      ['海浪聲入睡', '步行到千層岩', '有電營位', '熱水淋浴、廚房'], '西海岸沙蠅多，傍晚記得關紗窗、擦防蚊液。'),
+    C('franz-camp', '法蘭士約瑟夫 Top 10 營地', 'Franz Josef TOP 10 Holiday Park', 'Franz Josef TOP 10 Holiday Park', 'Franz Josef', -43.3880, 170.1830, 'westcoast', 2,
+      '冰河小鎮旁的營地，到冰河步道停車場 10 分鐘，搭直升機上冰河的公司也在鎮上。',
+      ['有電營位', '熱水淋浴、廚房', '傾倒站'], '冰河直升機受天氣影響大，排在早上、預留備案日。'),
+    C('paringa-camp', '帕林加湖 DOC 營地', 'Lake Paringa Campsite (DOC)', 'Lake Paringa Campsite', 'Lake Paringa', -43.7170, 169.4100, 'westcoast', 3,
+      '國家保育部（DOC）的湖畔營地，就在 6 號公路旁，傍晚湖面平靜倒映雨林，是真正的露營車風景。',
+      ['湖畔', '廁所', '無淋浴、無電'], '設施簡單，先把清水補滿；投現金或線上付費。沙蠅很多。'),
+    C('wanaka-camp', '瓦納卡湖景營地', 'Wanaka Lakeview Holiday Park', 'Wanaka Lakeview Holiday Park', 'Wānaka', -44.6995, 169.1290, 'queenstown', 2,
+      '走路就到瓦納卡湖邊與孤獨的樹，鎮上餐廳超市都很近。',
+      ['步行到湖邊', '有電營位', '熱水淋浴、廚房', '傾倒站'], '爬羅伊峰要清晨出發，前一晚早點睡。'),
+    C('queenstown-camp', '皇后鎮湖景營地', 'Queenstown Lakeview Holiday Park', 'Queenstown Lakeview Holiday Park', 'Queenstown, New Zealand', -45.0305, 168.6570, 'queenstown', 3,
+      '就在天際線纜車旁、市中心走路 5 分鐘，在皇后鎮停車困難，住這裡車可以整天不動。',
+      ['步行到市中心與纜車', '有電營位', '熱水淋浴、廚房', '傾倒站'], '皇后鎮 2025 年底起只能在指定地點過夜，罰單開得很兇，請住營地。旺季要預約。', true),
+    C('moke-camp', '莫克湖 DOC 營地', 'Moke Lake Campsite (DOC)', 'Moke Lake Campsite', 'Moke Lake', -44.9990, 168.5720, 'queenstown', 3,
+      '離皇后鎮只要 15 分鐘，卻像另一個世界：群山圍繞的寧靜湖泊，早晨倒影與湖畔環湖步道很美。',
+      ['山中湖泊', '環湖步道', '廁所', '無淋浴、無電'], '最後一段是碎石路，慢慢開；先確認租車合約允許。'),
+    C('cascade-camp', 'Cascade Creek DOC 營地', 'Cascade Creek Campsite (DOC)', 'Cascade Creek Campsite', 'Lake Gunn', -44.8955, 168.0815, 'fiordland', 3,
+      '米佛公路上的 DOC 營地，住這裡隔天一早就能在遊客湧入前抵達米佛峽灣，旁邊有甘恩湖森林步道。',
+      ['米佛公路中段', '甘恩湖步道', '廁所', '無淋浴、無電、無訊號'], 'DOC 規定全年都要先上網預約；蒂阿瑙之後沒有加油站，先加滿油。沙蠅非常多。', true),
+    C('teanau-camp', '蒂阿瑙湖景營地', 'Te Anau Lakeview Kiwi Holiday Park', 'Te Anau Lakeview Kiwi Holiday Park', 'Te Anau', -45.4220, 167.7120, 'fiordland', 2,
+      '面對蒂阿瑙湖的大營地，走路到小鎮與螢火蟲洞遊船碼頭，從米佛回來在這裡補給、洗澡。',
+      ['湖景', '有電營位', '熱水淋浴、廚房、洗衣', '傾倒站'], '米佛一日來回後住這裡，順便倒廢水、補清水。'),
+    C('whitehorse-camp', '白馬山營地（庫克山）', 'White Horse Hill Campground (DOC)', 'White Horse Hill Campground', 'Mount Cook Village', -43.7190, 170.0930, 'mackenzie', 4,
+      '紐西蘭最壯觀的 DOC 營地之一，就在胡克谷步道起點，打開車門就是庫克山與冰河。',
+      ['胡克谷步道起點', '庫克山景', '沖水廁所、炊事棚', '無淋浴、無電'], 'DOC 規定全年都要先上網預約，現場不保留位子。夜裡強風、氣溫低，帶保暖衣物。', true),
+    C('tekapo-camp', '蒂卡波湖畔營地', 'Lakes Edge Holiday Park', 'Lakes Edge Holiday Park, Lake Tekapo', 'Lake Tekapo', -44.0040, 170.4690, 'mackenzie', 3,
+      '蒂卡波湖畔第一排的營地（舊名 Lake Tekapo Motels & Holiday Park），走路到好牧羊人教堂，晚上在車邊就能看銀河。',
+      ['湖畔第一排', '暗空星空', '有電營位', '熱水淋浴、廚房'], '前排湖景位最搶手，提早預約。', true),
+    C('chch-camp', '基督城北南營地', 'North South Holiday Park', 'North South Holiday Park, Christchurch', 'Christchurch Airport', -43.4840, 172.5600, 'canterbury', 2,
+      '離基督城機場與各大露營車公司只要 5 分鐘，最後一晚住這裡，隔天整理、清空水箱後輕鬆還車。',
+      ['離機場與租車公司近', '有電營位', '熱水淋浴、廚房、洗衣'], '還車前清空廢水、加滿油，避免被加收清潔費。')
+  ];
+
   const TEMPLATES = [
+    {
+      id: 'camper-16', n: '南北島露營車 16 天', camper: true, d: '奧克蘭取車、皇后鎮還車：每晚住營地（已排進行程最後一站，可直接導航），搭渡輪載車過海峽，一路從火山、地熱玩到冰河峽灣。',
+      days: [
+        { t: '奧克蘭取車、超市採買，第一晚別開遠', stay: '安布里區域公園營地', s: ['mount-eden', 'ambury-camp'] },
+        { t: '科羅曼德海岸', stay: '哈黑度假營地', s: ['cathedral-cove', 'hot-water-beach', 'hahei-camp'] },
+        { t: '哈比屯與螢火蟲洞', stay: '懷托摩 Top 10 營地', s: ['hobbiton', 'waitomo', 'waitomo-camp'] },
+        { t: '羅托魯瓦：紅木森林與毛利文化', stay: '羅托魯瓦地熱營地', s: ['redwoods', 'te-puia', 'polynesian-spa', 'rotorua-camp'] },
+        { t: '地熱仙境、胡卡瀑布，開到火山腳下', stay: '法卡帕帕營地', s: ['wai-o-tapu', 'huka-falls', 'lake-taupo', 'whakapapa-camp'] },
+        { t: '東格里羅高山健行（搭接駁車）', stay: '法卡帕帕營地', s: ['tongariro-crossing', 'whakapapa-camp'] },
+        { t: '南下威靈頓（車程約 4.5 小時）', stay: '威靈頓 Top 10 營地', s: ['te-papa', 'mt-victoria', 'wellington-camp'] },
+        { t: '露營車搭渡輪過庫克海峽（依車長預約），沿海岸到凱庫拉', stay: '凱庫拉 Top 10 營地', s: ['ohau-point', 'kaikoura-camp'] },
+        { t: '凱庫拉賞鯨，傍晚泡漢默溫泉', stay: '漢默溫泉 Top 10 營地', s: ['kaikoura', 'hanmer', 'hanmer-camp'] },
+        { t: '長途開到蒂卡波湖（約 4.5 小時），湖畔看星空', stay: '蒂卡波湖畔營地', s: ['good-shepherd', 'mt-john', 'tekapo-camp'] },
+        { t: '普卡基湖與庫克山，住胡克谷步道起點', stay: '白馬山營地（庫克山）', s: ['lake-pukaki', 'tasman-glacier', 'hooker-valley', 'whitehorse-camp'] },
+        { t: '翻越林迪斯隘口到瓦納卡', stay: '瓦納卡湖景營地', s: ['clay-cliffs', 'wanaka-tree', 'puzzling-world', 'wanaka-camp'] },
+        { t: '經卡德羅納、箭鎮到皇后鎮', stay: '皇后鎮湖景營地', s: ['cardrona', 'arrowtown', 'kawarau-bungy', 'skyline-queenstown', 'queenstown-camp'] },
+        { t: '前往蒂阿瑙，開進米佛公路過夜（蒂阿瑙先加滿油）', stay: 'Cascade Creek DOC 營地', s: ['te-anau', 'mirror-lakes', 'cascade-camp'] },
+        { t: '一早搶先到米佛峽灣搭船，回蒂阿瑙補給', stay: '蒂阿瑙湖景營地', s: ['key-summit', 'homer-tunnel', 'milford-sound', 'teanau-camp'] },
+        { t: '清空廢水、加滿油，回皇后鎮還車', stay: '', s: ['queenstown'] }
+      ]
+    },
+    {
+      id: 'camper-23', n: '南北島露營車深度 23 天', camper: true, d: '奧克蘭取車、基督城還車：加入亞伯塔斯曼、西海岸千層岩與冰河、湖畔 DOC 營地，每天車程較短，有時間煮飯、看星空。',
+      days: [
+        { t: '奧克蘭取車、超市採買，第一晚別開遠', stay: '安布里區域公園營地', s: ['mount-eden', 'ambury-camp'] },
+        { t: '科羅曼德海岸', stay: '哈黑度假營地', s: ['cathedral-cove', 'hot-water-beach', 'hahei-camp'] },
+        { t: '哈比屯與螢火蟲洞', stay: '懷托摩 Top 10 營地', s: ['hobbiton', 'waitomo', 'waitomo-camp'] },
+        { t: '羅托魯瓦：紅木森林與毛利文化', stay: '羅托魯瓦地熱營地', s: ['redwoods', 'te-puia', 'polynesian-spa', 'rotorua-camp'] },
+        { t: '地熱仙境到陶波湖，晚上泡溫泉', stay: '陶波 DeBretts 溫泉營地', s: ['wai-o-tapu', 'huka-falls', 'lake-taupo', 'taupo-camp'] },
+        { t: '輕鬆開到火山腳下，準備健行', stay: '法卡帕帕營地', s: ['whakapapa', 'whakapapa-camp'] },
+        { t: '東格里羅高山健行（搭接駁車）', stay: '法卡帕帕營地', s: ['tongariro-crossing', 'whakapapa-camp'] },
+        { t: '南下威靈頓（車程約 4.5 小時）', stay: '威靈頓 Top 10 營地', s: ['te-papa', 'mt-victoria', 'wellington-camp'] },
+        { t: '露營車搭渡輪過庫克海峽（依車長預約），開往金色海灘', stay: '凱特里特里海灘營地', s: ['nelson', 'kaiteriteri-camp'] },
+        { t: '亞伯塔斯曼國家公園：水上計程車＋步道', stay: '凱特里特里海灘營地', s: ['abel-tasman', 'kaiteriteri', 'kaiteriteri-camp'] },
+        { t: '前往西海岸', stay: '普納凱基海灘營地', s: ['cape-foulwind', 'pancake-rocks', 'punakaiki-camp'] },
+        { t: '綠玉小鎮與牛奶藍峽谷', stay: '法蘭士約瑟夫 Top 10 營地', s: ['hokitika', 'hokitika-gorge', 'franz-camp'] },
+        { t: '冰河與鏡湖，住湖畔 DOC 營地', stay: '帕林加湖 DOC 營地', s: ['franz-josef', 'lake-matheson', 'fox-glacier', 'paringa-camp'] },
+        { t: '翻越哈斯特隘口到瓦納卡', stay: '瓦納卡湖景營地', s: ['haast-pass', 'wanaka-tree', 'wanaka-camp'] },
+        { t: '瓦納卡健行', stay: '瓦納卡湖景營地', s: ['roys-peak', 'puzzling-world', 'wanaka-camp'] },
+        { t: '經卡德羅納、箭鎮到皇后鎮', stay: '皇后鎮湖景營地', s: ['cardrona', 'arrowtown', 'kawarau-bungy', 'queenstown', 'queenstown-camp'] },
+        { t: '皇后鎮冒險日，晚上住山中湖泊', stay: '莫克湖 DOC 營地', s: ['shotover-jet', 'skyline-queenstown', 'glenorchy', 'moke-camp'] },
+        { t: '前往蒂阿瑙，開進米佛公路過夜（蒂阿瑙先加滿油）', stay: 'Cascade Creek DOC 營地', s: ['te-anau', 'mirror-lakes', 'cascade-camp'] },
+        { t: '一早搶先到米佛峽灣搭船，回蒂阿瑙補給', stay: '蒂阿瑙湖景營地', s: ['key-summit', 'homer-tunnel', 'milford-sound', 'teanau-camp'] },
+        { t: '長途移動到庫克山（約 5.5 小時，早點出發）', stay: '白馬山營地（庫克山）', s: ['clay-cliffs', 'lake-pukaki', 'whitehorse-camp'] },
+        { t: '胡克谷步道，前往蒂卡波湖看星空', stay: '蒂卡波湖畔營地', s: ['hooker-valley', 'good-shepherd', 'mt-john', 'tekapo-camp'] },
+        { t: '蒂卡波湖畔早晨，開回基督城', stay: '基督城北南營地', s: ['tekapo', 'christchurch', 'chch-camp'] },
+        { t: '清空廢水、加滿油，還車搭機', stay: '', s: [] }
+      ]
+    },
     {
       id: 'ns-14', n: '南北島經典 14 天', d: '奧克蘭進、皇后鎮出：北島哈比屯、螢火蟲洞、地熱與火山健行，搭渡輪過庫克海峽，南島賞鯨、溫泉、牛奶湖、庫克山到米佛峽灣。',
       days: [
@@ -540,5 +660,20 @@ window.NZ = (() => {
     ['付款與小費', '幾乎所有地方都能刷卡或感應支付，不需要給小費。']
   ];
 
-  return { CATS, REGIONS, SPOTS, TEMPLATES, TIPS };
+  const CAMPER_TIPS = [
+    ['自給自足認證', '只有貼綠色「自給自足」認證（green warrant，車上要有固定式馬桶）的車，才能在議會允許的自由露營點過夜；沒認證的車只能住營地。租車時選標示 self-contained 的車款。'],
+    ['自由露營規定', '只在有標示允許的地點過夜，並遵守最多停留天數；皇后鎮等熱門地區只能在指定地點。違規罰款 NZ$400 起，租車公司還會從信用卡扣款加手續費。用 CamperMate 或 Rankers App 查哪裡可以停。'],
+    ['營地種類與價格', 'Holiday Park（Top 10、Kiwi Holiday Parks 等）有電、熱水淋浴、廚房、洗衣，兩人一晚約 NZ$60–110；DOC 國家保育部營地景色最好但設施簡單，每人約 NZ$10–25；NZMCA 營地只限會員。'],
+    ['要先預約的營地', '庫克山白馬山營地、米佛公路 Cascade Creek 營地全年都要先上 DOC 官網預約，現場不保留位子。12–2 月旺季，皇后鎮、蒂卡波、凱特里特里等熱門營地也要提早訂。'],
+    ['傾倒站與水箱', '洗碗的灰水、馬桶的黑水都要到傾倒站（dump station）排放，絕不能倒在路邊或水溝。大約 2–3 天倒一次，順便補滿清水；CamperMate 可以找到最近的傾倒站。'],
+    ['渡輪載車過海峽', 'Interislander 和 Bluebridge 渡輪依車長收費，訂票時要填露營車的實際長度（多數 6–7.5 公尺），夏季提早訂。車輛約需在開船前 1 小時報到。出發前先確認租車公司允許跨島。'],
+    ['每天別開太遠', '露營車比轎車慢、彎路要減速，一天最好不超過 250 公里，下午 4–5 點前抵達營地，天黑前接好電、煮晚餐。'],
+    ['開車技巧', '車身高、重心高，坎特伯里平原、林迪斯隘口側風大時要減速。後面車多時開進 Slow Vehicle Bay 讓車。多數租約禁止開碎石路與特定道路（如 Skippers Road），出發前看清楚。'],
+    ['取車與還車', '取車手續與操作教學約 1–2 小時，第一天別排遠。甲地借乙地還常有單程費。還車前清空廢水、依合約加滿油、補瓦斯，否則會被加收費用。'],
+    ['採買與補給', 'Pak\'nSave 最便宜，Woolworths、New World 次之，小鎮只有較貴的 Four Square。瓦斯罐可以在加油站換。米佛公路、西海岸、哈斯特一帶補給少，提前買好。'],
+    ['電力', '有電營位用 230V 電線接上即可；車上生活電池開車時會充電。連住兩晚以上沒電的 DOC 營地，要注意冰箱與電池電量。'],
+    ['垃圾帶走', '多數 DOC 營地沒有垃圾桶，準備垃圾袋，到鎮上分類丟棄；保持營地乾淨，紐西蘭人很在意。']
+  ];
+
+  return { CATS, REGIONS, SPOTS: SPOTS.concat(CAMPS), TEMPLATES, TIPS, CAMPER_TIPS };
 })();
