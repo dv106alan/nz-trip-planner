@@ -430,6 +430,51 @@ window.NZ = (() => {
 
   const TEMPLATES = [
     {
+      id: 'ns-14', n: '南北島經典 14 天', d: '奧克蘭進、皇后鎮出：北島哈比屯、螢火蟲洞、地熱與火山健行，搭渡輪過庫克海峽，南島賞鯨、溫泉、牛奶湖、庫克山到米佛峽灣。',
+      days: [
+        { t: '奧克蘭市區', stay: '奧克蘭', s: ['sky-tower', 'mount-eden', 'auckland-museum'] },
+        { t: '螢火蟲洞與哈比屯', stay: '羅托魯瓦', s: ['waitomo', 'hobbiton'] },
+        { t: '羅托魯瓦地熱與毛利文化', stay: '羅托魯瓦', s: ['wai-o-tapu', 'te-puia', 'polynesian-spa'] },
+        { t: '紅木森林、胡卡瀑布、陶波湖', stay: '國家公園村', s: ['redwoods', 'huka-falls', 'lake-taupo'] },
+        { t: '東格里羅高山健行', stay: '國家公園村', s: ['tongariro-crossing'] },
+        { t: '南下首都威靈頓', stay: '威靈頓', s: ['te-papa', 'mt-victoria'] },
+        { t: '搭渡輪橫越庫克海峽、穿越馬爾堡峽灣（約 3.5 小時，需預約），沿海岸到凱庫拉', stay: '凱庫拉', s: ['ohau-point'] },
+        { t: '凱庫拉賞鯨，傍晚泡漢默溫泉', stay: '漢默溫泉', s: ['kaikoura', 'hanmer'] },
+        { t: '前往蒂卡波湖看星空', stay: '蒂卡波', s: ['tekapo', 'good-shepherd', 'mt-john'] },
+        { t: '普卡基湖與庫克山', stay: '庫克山村', s: ['lake-pukaki', 'hooker-valley', 'tasman-glacier'] },
+        { t: '翻越林迪斯隘口到瓦納卡', stay: '瓦納卡', s: ['clay-cliffs', 'wanaka-tree', 'puzzling-world'] },
+        { t: '經卡德羅納、箭鎮到皇后鎮', stay: '皇后鎮', s: ['cardrona', 'arrowtown', 'kawarau-bungy', 'queenstown'] },
+        { t: '皇后鎮纜車，前往蒂阿瑙', stay: '蒂阿瑙', s: ['skyline-queenstown', 'te-anau'] },
+        { t: '米佛峽灣一日遊（隔天從皇后鎮搭機）', stay: '蒂阿瑙', s: ['mirror-lakes', 'key-summit', 'homer-tunnel', 'milford-sound'] }
+      ]
+    },
+    {
+      id: 'ns-21', n: '南北島深度 21 天', d: '奧克蘭進、基督城出：再加入科羅曼德海岸、亞伯塔斯曼、西海岸千層岩與冰河，一次走遍兩島精華。',
+      days: [
+        { t: '奧克蘭市區', stay: '奧克蘭', s: ['sky-tower', 'mount-eden', 'auckland-museum'] },
+        { t: '科羅曼德海岸', stay: '哈黑 Hahei', s: ['cathedral-cove', 'hot-water-beach'] },
+        { t: '哈比屯與螢火蟲洞', stay: '懷托摩', s: ['hobbiton', 'waitomo'] },
+        { t: '羅托魯瓦：紅木森林與毛利文化', stay: '羅托魯瓦', s: ['redwoods', 'te-puia', 'polynesian-spa'] },
+        { t: '地熱仙境到陶波湖', stay: '陶波', s: ['wai-o-tapu', 'huka-falls', 'lake-taupo'] },
+        { t: '東格里羅高山健行', stay: '國家公園村', s: ['tongariro-crossing'] },
+        { t: '南下首都威靈頓', stay: '威靈頓', s: ['te-papa', 'mt-victoria'] },
+        { t: '搭渡輪橫越庫克海峽、穿越馬爾堡峽灣（約 3.5 小時，需預約）', stay: '尼爾森', s: ['nelson'] },
+        { t: '亞伯塔斯曼國家公園', stay: '凱特里特里', s: ['abel-tasman', 'kaiteriteri'] },
+        { t: '前往西海岸', stay: '普納凱基', s: ['cape-foulwind', 'pancake-rocks'] },
+        { t: '綠玉小鎮與牛奶藍峽谷', stay: '法蘭士約瑟夫', s: ['hokitika', 'hokitika-gorge'] },
+        { t: '冰河與鏡湖', stay: '福克斯冰河', s: ['franz-josef', 'lake-matheson', 'fox-glacier'] },
+        { t: '翻越哈斯特隘口到瓦納卡', stay: '瓦納卡', s: ['haast-pass', 'wanaka-tree'] },
+        { t: '瓦納卡健行', stay: '瓦納卡', s: ['roys-peak', 'puzzling-world'] },
+        { t: '經卡德羅納、箭鎮到皇后鎮', stay: '皇后鎮', s: ['cardrona', 'arrowtown', 'kawarau-bungy', 'queenstown'] },
+        { t: '皇后鎮冒險日', stay: '皇后鎮', s: ['shotover-jet', 'skyline-queenstown', 'glenorchy'] },
+        { t: '前往蒂阿瑙', stay: '蒂阿瑙', s: ['kepler', 'te-anau'] },
+        { t: '米佛峽灣一日遊', stay: '蒂阿瑙', s: ['mirror-lakes', 'key-summit', 'homer-tunnel', 'milford-sound'] },
+        { t: '長途移動到庫克山（車程約 6 小時，早點出發）', stay: '庫克山村', s: ['clay-cliffs', 'lake-pukaki'] },
+        { t: '胡克谷步道，前往蒂卡波湖看星空', stay: '蒂卡波', s: ['hooker-valley', 'good-shepherd', 'mt-john'] },
+        { t: '蒂卡波湖畔早晨，返回基督城', stay: '', s: ['tekapo', 'christchurch'] }
+      ]
+    },
+    {
       id: 'south-10', n: '南島經典環線 10 天', d: '基督城出發，牛奶湖、庫克山、瓦納卡、皇后鎮、米佛峽灣一次走完。',
       days: [
         { t: '抵達基督城', stay: '基督城', s: ['christchurch'] },

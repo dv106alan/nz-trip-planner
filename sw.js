@@ -1,5 +1,5 @@
 /* 離線快取：App 本體優先用快取並在背景更新；地圖圖磚與照片看過就存起來；API 先走網路、失敗用快取 */
-const VERSION = 'nz-v1';
+const VERSION = 'nz-v2';
 const SHELL = `${VERSION}-shell`, TILES = 'nz-tiles', API = 'nz-api';
 const SHELL_FILES = [
   './', 'index.html', 'css/style.css', 'js/data.js', 'js/app.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png',
