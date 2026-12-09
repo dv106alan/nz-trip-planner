@@ -1157,5 +1157,7 @@
   if (h0 && BY[decodeURIComponent(h0[1])]) openDetail(decodeURIComponent(h0[1]), { push: false });
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
     navigator.serviceWorker.register('sw.js').catch(() => { /* 不支援時略過 */ });
+    // 有新版本接手時自動重新整理一次（第一次安裝時不重整）
+    if (navigator.serviceWorker.controller) { let reloaded = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded) { reloaded = true; location.reload(); } }); }
   }
 })();
